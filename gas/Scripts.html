@@ -1,0 +1,626 @@
+<script>
+// Variáveis globais
+let sorteioAtual = null;
+let numerosSelecionados = [];
+let dadosPagamento = null;
+let timerPagamento = null;
+let isLoadingGlobal = false;
+
+// Inicialização
+document.addEventListener('DOMContentLoaded', function() {
+    inicializarSistema();
+});
+
+// Inicialização segura do sistema
+function inicializarSistema() {
+    try {
+        configurarMascaras();
+        carregarSorteios();
+        configurarEventosGlobais();
+    } catch (error) {
+        console.error('Erro na inicialização:', error);
+        mostrarErro('Erro ao inicializar sistema');
+    }
+}
+
+// Configurar eventos globais
+function configurarEventosGlobais() {
+    // Fechar modais ao clicar fora
+    window.addEventListener('click', function(e) {
+        if (e.target.classList.contains('modal')) {
+            if (e.target.id === 'modal-compra') {
+                fecharModal();
+            } else if (e.target.id === 'modal-pagamento') {
+                fecharModalPagamento();
+            }
+        }
+    });
+    
+    // Configurar botões de fechar modal
+    document.querySelectorAll('.close-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const modal = this.closest('.modal');
+            if (modal) {
+                if (modal.id === 'modal-compra') {
+                    fecharModal();
+                } else if (modal.id === 'modal-pagamento') {
+                    fecharModalPagamento();
+                }
+            }
+        });
+    });
+}
+
+// Carregar sorteios disponíveis
+function carregarSorteios() {
+    if (isLoadingGlobal) return;
+    isLoadingGlobal = true;
+    
+    mostrarLoading();
+    
+    try {
+        google.script.run
+            .withSuccessHandler(function(sorteios) {
+                try {
+                    renderizarSorteios(sorteios);
+                } catch (error) {
+                    console.error('Erro ao renderizar sorteios:', error);
+                    mostrarErro('Erro ao exibir sorteios');
+                } finally {
+                    esconderLoading();
+                    isLoadingGlobal = false;
+                }
+            })
+            .withFailureHandler(function(erro) {
+                console.error('Erro ao carregar sorteios:', erro);
+                mostrarErro('Erro ao carregar sorteios: ' + erro.message);
+                esconderLoading();
+                isLoadingGlobal = false;
+            })
+            .SorteioService.listarSorteiosAtivos();
+    } catch (error) {
+        console.error('Erro ao chamar SorteioService:', error);
+        mostrarErro('Erro ao conectar com o servidor');
+        esconderLoading();
+        isLoadingGlobal = false;
+    }
+}
+
+// Renderizar sorteios na tela
+function renderizarSorteios(sorteios) {
+    try {
+        const grid = document.getElementById('sorteios-grid');
+        if (!grid) {
+            console.error('Elemento sorteios-grid não encontrado');
+            return;
+        }
+        
+        if (!sorteios || sorteios.length === 0) {
+            grid.innerHTML = '<p class="text-center">Nenhum sorteio disponível no momento.</p>';
+            return;
+        }
+        
+        const html = sorteios.map(sorteio => {
+            // Validar dados do sorteio
+            const nome = sorteio.nome || 'Sorteio sem nome';
+            const descricao = sorteio.descricao || 'Sem descrição';
+            const preco = parseFloat(sorteio.preco) || 0;
+            const numerosDisponiveis = parseInt(sorteio.numerosDisponiveis) || 0;
+            const dataFim = sorteio.dataFim ? formatarData(sorteio.dataFim) : 'Data não definida';
+            const percentualVendido = parseInt(sorteio.percentualVendido) || 0;
+            
+            return `
+                <div class="sorteio-card" onclick="abrirModalCompra('${sorteio.id || ''}')">
+                    <div class="sorteio-header">
+                        <div class="sorteio-title">${nome}</div>
+                        <div class="sorteio-descricao">${descricao}</div>
+                    </div>
+                    <div class="sorteio-body">
+                        <div class="sorteio-info">
+                            <div class="info-item">
+                                <div class="info-value">R$ ${preco.toFixed(2)}</div>
+                                <div class="info-label">Por Número</div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-value">${numerosDisponiveis}</div>
+                                <div class="info-label">Disponíveis</div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-value">${dataFim}</div>
+                                <div class="info-label">Data Limite</div>
+                            </div>
+                        </div>
+                        <div class="progress-container">
+                            <div class="progress-bar">
+                                <div class="progress" style="width: ${percentualVendido}%"></div>
+                            </div>
+                            <div class="progress-text">${percentualVendido}% vendido</div>
+                        </div>
+                        <button class="btn btn-primary btn-full">Participar Agora</button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+        
+        grid.innerHTML = html;
+        
+    } catch (error) {
+        console.error('Erro ao renderizar sorteios:', error);
+        const grid = document.getElementById('sorteios-grid');
+        if (grid) {
+            grid.innerHTML = '<p class="text-center">Erro ao carregar sorteios. Tente novamente.</p>';
+        }
+    }
+}
+
+// Abrir modal de compra
+function abrirModalCompra(sorteioId) {
+    if (!sorteioId) {
+        mostrarAlerta('ID do sorteio não fornecido');
+        return;
+    }
+    
+    if (isLoadingGlobal) return;
+    isLoadingGlobal = true;
+    
+    mostrarLoading();
+    
+    try {
+        google.script.run
+            .withSuccessHandler(function(sorteio) {
+                try {
+                    if (sorteio) {
+                        sorteioAtual = sorteio;
+                        numerosSelecionados = [];
+                        renderizarModalCompra();
+                        
+                        const modal = document.getElementById('modal-compra');
+                        if (modal) {
+                            modal.classList.add('show');
+                        }
+                    } else {
+                        mostrarErro('Sorteio não encontrado');
+                    }
+                } catch (error) {
+                    console.error('Erro ao processar dados do sorteio:', error);
+                    mostrarErro('Erro ao carregar dados do sorteio');
+                } finally {
+                    esconderLoading();
+                    isLoadingGlobal = false;
+                }
+            })
+            .withFailureHandler(function(erro) {
+                console.error('Erro ao carregar sorteio:', erro);
+                mostrarErro('Erro ao carregar sorteio: ' + erro.message);
+                esconderLoading();
+                isLoadingGlobal = false;
+            })
+            .SorteioService.obterSorteio(sorteioId);
+    } catch (error) {
+        console.error('Erro ao chamar SorteioService:', error);
+        mostrarErro('Erro ao conectar com o servidor');
+        esconderLoading();
+        isLoadingGlobal = false;
+    }
+}
+
+// Abrir modal de compra
+function abrirModalCompra(sorteioId) {
+    mostrarLoading();
+    
+    google.script.run
+        .withSuccessHandler(function(sorteio) {
+            sorteioAtual = sorteio;
+            numerosSelecionados = [];
+            renderizarModalCompra();
+            document.getElementById('modal-compra').classList.add('show');
+            esconderLoading();
+        })
+        .withFailureHandler(function(erro) {
+            mostrarErro('Erro ao carregar sorteio: ' + erro.message);
+            esconderLoading();
+        })
+        .SorteioService.obterSorteio(sorteioId);
+}
+
+// Renderizar modal de compra
+function renderizarModalCompra() {
+    if (!sorteioAtual) return;
+    
+    // Informações do sorteio
+    document.getElementById('sorteio-info').innerHTML = `
+        <h4>${sorteioAtual.nome}</h4>
+        <p>${sorteioAtual.descricao}</p>
+        <div class="sorteio-stats">
+            <span><strong>Preço:</strong> R$ ${sorteioAtual.preco.toFixed(2)} por número</span>
+            <span><strong>Data Limite:</strong> ${formatarData(sorteioAtual.dataFim)}</span>
+        </div>
+    `;
+    
+    // Grid de números
+    renderizarNumerosGrid();
+    
+    // Carregar revendedores
+    carregarRevendedores();
+}
+
+// Renderizar grid de números
+function renderizarNumerosGrid() {
+    const grid = document.getElementById('numeros-grid');
+    
+    const html = sorteioAtual.numeros.map(numero => {
+        let classe = 'numero-btn ';
+        let onclick = '';
+        
+        switch (numero.status) {
+            case 'Disponível':
+                classe += 'disponivel';
+                onclick = `onclick="selecionarNumero(${numero.numero})"`;
+                break;
+            case 'Pendente':
+                classe += 'pendente';
+                break;
+            case 'Aguardando Confirmação':
+                classe += 'aguardando';
+                break;
+            case 'Vendido':
+                classe += 'vendido';
+                break;
+        }
+        
+        if (numerosSelecionados.includes(numero.numero)) {
+            classe += ' selecionado';
+        }
+        
+        return `<button class="${classe}" ${onclick}>${numero.numero}</button>`;
+    }).join('');
+    
+    grid.innerHTML = html;
+}
+
+// Selecionar/deselecionar número
+function selecionarNumero(numero) {
+    const index = numerosSelecionados.indexOf(numero);
+    
+    if (index > -1) {
+        // Deselecionar
+        numerosSelecionados.splice(index, 1);
+    } else {
+        // Selecionar
+        numerosSelecionados.push(numero);
+    }
+    
+    renderizarNumerosGrid();
+    
+    // Mostrar/esconder formulário
+    if (numerosSelecionados.length > 0) {
+        document.getElementById('form-compra').style.display = 'block';
+    } else {
+        document.getElementById('form-compra').style.display = 'none';
+    }
+}
+
+// Processar compra
+function processarCompra() {
+    if (numerosSelecionados.length === 0) {
+        mostrarAlerta('Selecione pelo menos um número!');
+        return;
+    }
+    
+    const nome = document.getElementById('nome').value.trim();
+    const whatsapp = document.getElementById('whatsapp').value.trim();
+    
+    if (!nome || !whatsapp) {
+        mostrarAlerta('Preencha todos os campos obrigatórios!');
+        return;
+    }
+    
+    if (!validarWhatsApp(whatsapp)) {
+        mostrarAlerta('WhatsApp inválido! Use o formato (11) 99999-9999');
+        return;
+    }
+    
+    // Processar cada número selecionado
+    const promises = numerosSelecionados.map(numero => {
+        return new Promise((resolve, reject) => {
+            google.script.run
+                .withSuccessHandler(resolve)
+                .withFailureHandler(reject)
+                .PagamentoService.processarCompra({
+                    sorteioId: sorteioAtual.id,
+                    numero: numero,
+                    nome: nome,
+                    whatsapp: whatsapp,
+                    revendedorId: document.getElementById('revendedor').value
+                });
+        });
+    });
+    
+    mostrarLoading();
+    
+    Promise.all(promises)
+        .then(resultados => {
+            const sucessos = resultados.filter(r => r.success);
+            
+            if (sucessos.length > 0) {
+                dadosPagamento = sucessos[0].dadosPagamento;
+                dadosPagamento.numerosReservados = numerosSelecionados;
+                dadosPagamento.valorTotal = numerosSelecionados.length * sorteioAtual.preco;
+                
+                fecharModal();
+                abrirModalPagamento();
+            } else {
+                mostrarErro('Erro ao processar compra');
+            }
+            esconderLoading();
+        })
+        .catch(erro => {
+            mostrarErro('Erro ao processar compra: ' + erro.message);
+            esconderLoading();
+        });
+}
+
+// Abrir modal de pagamento
+function abrirModalPagamento() {
+    if (!dadosPagamento) return;
+    
+    // Preencher dados PIX
+    document.getElementById('chave-pix').textContent = dadosPagamento.chavePix.chave;
+    document.getElementById('valor-pix').textContent = `R$ ${dadosPagamento.valorTotal.toFixed(2)}`;
+    document.getElementById('nome-pix').textContent = dadosPagamento.chavePix.nome;
+    
+    // Iniciar timer
+    iniciarTimerPagamento();
+    
+    document.getElementById('modal-pagamento').classList.add('show');
+}
+
+// Iniciar timer de pagamento
+function iniciarTimerPagamento() {
+    const tempoLimite = new Date(dadosPagamento.tempoLimite);
+    
+    timerPagamento = setInterval(function() {
+        const agora = new Date();
+        const diferenca = tempoLimite - agora;
+        
+        if (diferenca <= 0) {
+            clearInterval(timerPagamento);
+            document.getElementById('tempo-restante').textContent = 'Tempo esgotado!';
+            document.getElementById('progress').style.width = '0%';
+            return;
+        }
+        
+        const minutos = Math.floor(diferenca / 60000);
+        const segundos = Math.floor((diferenca % 60000) / 1000);
+        
+        document.getElementById('tempo-restante').textContent = 
+            `${minutos}:${segundos.toString().padStart(2, '0')}`;
+        
+        const percentual = (diferenca / (30 * 60 * 1000)) * 100;
+        document.getElementById('progress').style.width = percentual + '%';
+        
+    }, 1000);
+}
+
+// Copiar chave PIX
+function copiarChavePix() {
+    const chave = document.getElementById('chave-pix').textContent;
+    
+    if (navigator.clipboard) {
+        navigator.clipboard.writeText(chave).then(function() {
+            mostrarSucesso('Chave PIX copiada!');
+        });
+    } else {
+        // Fallback para navegadores mais antigos
+        const textarea = document.createElement('textarea');
+        textarea.value = chave;
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        mostrarSucesso('Chave PIX copiada!');
+    }
+}
+
+// Preview do comprovante
+function previewComprovante() {
+    const input = document.getElementById('comprovante');
+    const preview = document.getElementById('preview-comprovante');
+    
+    if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        
+        reader.onload = function(e) {
+            preview.innerHTML = `
+                <div class="preview-container">
+                    <img src="${e.target.result}" style="max-width: 200px; max-height: 200px; border-radius: 8px;">
+                    <p>Comprovante carregado com sucesso!</p>
+                </div>
+            `;
+        };
+        
+        reader.readAsDataURL(input.files[0]);
+    }
+}
+
+// Enviar comprovante
+function enviarComprovante() {
+    const input = document.getElementById('comprovante');
+    
+    if (!input.files || !input.files[0]) {
+        mostrarAlerta('Selecione um comprovante!');
+        return;
+    }
+    
+    const reader = new FileReader();
+    
+    reader.onload = function(e) {
+        const dados = {
+            sorteioId: sorteioAtual.id,
+            numeros: dadosPagamento.numerosReservados,
+            comprovante: e.target.result
+        };
+        
+        mostrarLoading();
+        
+        // Enviar cada número
+        const promises = dadosPagamento.numerosReservados.map(numero => {
+            return new Promise((resolve, reject) => {
+                google.script.run
+                    .withSuccessHandler(resolve)
+                    .withFailureHandler(reject)
+                    .PagamentoService.processarUpload({
+                        parameter: {
+                            dados: JSON.stringify({
+                                sorteioId: sorteioAtual.id,
+                                numero: numero
+                            }),
+                            comprovante: dados.comprovante
+                        }
+                    });
+            });
+        });
+        
+        Promise.all(promises)
+            .then(resultados => {
+                const sucessos = resultados.filter(r => r.success);
+                
+                if (sucessos.length > 0) {
+                    mostrarSucesso('Comprovante enviado! Aguarde a confirmação do pagamento.');
+                    fecharModalPagamento();
+                    carregarSorteios(); // Recarregar para atualizar status
+                } else {
+                    mostrarErro('Erro ao enviar comprovante');
+                }
+                esconderLoading();
+            })
+            .catch(erro => {
+                mostrarErro('Erro ao enviar comprovante: ' + erro.message);
+                esconderLoading();
+            });
+    };
+    
+    reader.readAsDataURL(input.files[0]);
+}
+
+// Carregar revendedores
+function carregarRevendedores() {
+    google.script.run
+        .withSuccessHandler(function(resultado) {
+            if (resultado.success) {
+                const select = document.getElementById('revendedor');
+                const html = '<option value="">Selecione um revendedor</option>' + 
+                    resultado.dados
+                        .filter(r => r.Status === 'Ativo')
+                        .map(r => `<option value="${r.ID}">${r.Nome}</option>`)
+                        .join('');
+                select.innerHTML = html;
+            }
+        })
+        .withFailureHandler(function(erro) {
+            console.error('Erro ao carregar revendedores:', erro);
+        })
+        .AdminService.gerenciarRevendedores('listar', {});
+}
+
+// Funções de modal
+function fecharModal() {
+    document.getElementById('modal-compra').classList.remove('show');
+    numerosSelecionados = [];
+    document.getElementById('form-compra').style.display = 'none';
+    
+    // Limpar formulário
+    document.getElementById('nome').value = '';
+    document.getElementById('whatsapp').value = '';
+    document.getElementById('revendedor').value = '';
+}
+
+function fecharModalPagamento() {
+    document.getElementById('modal-pagamento').classList.remove('show');
+    
+    if (timerPagamento) {
+        clearInterval(timerPagamento);
+        timerPagamento = null;
+    }
+    
+    // Limpar dados
+    dadosPagamento = null;
+    document.getElementById('preview-comprovante').innerHTML = '';
+    document.getElementById('comprovante').value = '';
+}
+
+// Scroll suave para sorteios
+function scrollToSorteios() {
+    document.getElementById('sorteios').scrollIntoView({
+        behavior: 'smooth'
+    });
+}
+
+// Configurar máscaras de input
+function configurarMascaras() {
+    // Máscara para WhatsApp
+    const whatsappInput = document.getElementById('whatsapp');
+    if (whatsappInput) {
+        whatsappInput.addEventListener('input', function(e) {
+            let value = e.target.value.replace(/\D/g, '');
+            
+            if (value.length >= 11) {
+                value = value.substring(0, 11);
+                value = value.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3');
+            } else if (value.length >= 7) {
+                value = value.replace(/(\d{2})(\d{5})(\d{0,4})/, '($1) $2-$3');
+            } else if (value.length >= 3) {
+                value = value.replace(/(\d{2})(\d{0,5})/, '($1) $2');
+            } else if (value.length >= 1) {
+                value = value.replace(/(\d{0,2})/, '($1');
+            }
+            
+            e.target.value = value;
+        });
+    }
+}
+
+// Utilitários
+function mostrarLoading() {
+    document.getElementById('loading').style.display = 'block';
+}
+
+function esconderLoading() {
+    document.getElementById('loading').style.display = 'none';
+}
+
+function mostrarAlerta(mensagem) {
+    alert(mensagem);
+}
+
+function mostrarSucesso(mensagem) {
+    // Implementar toast de sucesso
+    console.log('Sucesso:', mensagem);
+    alert(mensagem);
+}
+
+function mostrarErro(mensagem) {
+    console.error('Erro:', mensagem);
+    alert('Erro: ' + mensagem);
+}
+
+function formatarData(data) {
+    return new Date(data).toLocaleDateString('pt-BR');
+}
+
+function validarWhatsApp(whatsapp) {
+    const numero = whatsapp.replace(/\D/g, '');
+    return numero.length === 11;
+}
+
+// Fechar modais ao clicar fora
+window.addEventListener('click', function(e) {
+    if (e.target.classList.contains('modal')) {
+        if (e.target.id === 'modal-compra') {
+            fecharModal();
+        } else if (e.target.id === 'modal-pagamento') {
+            fecharModalPagamento();
+        }
+    }
+});
+</script>

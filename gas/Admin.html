@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Administrativo - Rifas Digital</title>
+    
+    <?!= include('Styles'); ?>
+    
+    <style>
+        .admin-container {
+            display: flex;
+            min-height: 100vh;
+            background: #f8fafc;
+        }
+        
+        .sidebar {
+            width: 250px;
+            background: #1e293b;
+            color: white;
+            padding: 2rem 0;
+            position: fixed;
+            height: 100vh;
+            overflow-y: auto;
+        }
+        
+        .sidebar h2 {
+            padding: 0 1.5rem;
+            margin-bottom: 2rem;
+            color: #10b981;
+        }
+        
+        .sidebar nav a {
+            display: block;
+            padding: 1rem 1.5rem;
+            color: #cbd5e1;
+            text-decoration: none;
+            transition: all 0.3s;
+            border-left: 3px solid transparent;
+        }
+        
+        .sidebar nav a:hover,
+        .sidebar nav a.active {
+            background: #334155;
+            color: white;
+            border-left-color: #10b981;
+        }
+        
+        .main-content {
+            flex: 1;
+            margin-left: 250px;
+            padding: 2rem;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            border-left: 4px solid #10b981;
+        }
+        
+        .stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #1e293b;
+            margin-bottom: 0.5rem;
+        }
+        
+        .stat-label {
+            color: #64748b;
+            font-size: 0.9rem;
+        }
+        
+        .table-container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            overflow: hidden;
+            margin-bottom: 2rem;
+        }
+        
+        .table-header {
+            background: #f1f5f9;
+            padding: 1.5rem;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        
+        .table-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: #1e293b;
+        }
+        
+        .admin-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .admin-table th,
+        .admin-table td {
+            padding: 1rem;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        
+        .admin-table th {
+            background: #f8fafc;
+            font-weight: 600;
+            color: #475569;
+        }
+        
+        .status-badge {
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+        
+        .status-pendente {
+            background: #fef3c7;
+            color: #92400e;
+        }
+        
+        .status-confirmado {
+            background: #d1fae5;
+            color: #065f46;
+        }
+        
+        .btn-sm {
+            padding: 0.5rem 1rem;
+            font-size: 0.875rem;
+        }
+        
+        .btn-success {
+            background: #10b981;
+            color: white;
+        }
+        
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+        
+        .modal-admin {
+            z-index: 1001;
+        }
+        
+        @media (max-width: 768px) {
+            .sidebar {
+                transform: translateX(-100%);
+                transition: transform 0.3s;
+            }
+            
+            .sidebar.open {
+                transform: translateX(0);
+            }
+            
+            .main-content {
+                margin-left: 0;
+            }
+            
+            .mobile-toggle {
+                display: block;
+                position: fixed;
+                top: 1rem;
+                left: 1rem;
+                z-index: 1000;
+                background: #1e293b;
+                color: white;
+                border: none;
+                padding: 0.5rem;
+                border-radius: 6px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-container">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <h2>🎲 Admin Panel</h2>
+            <nav>
+                <a href="#dashboard" class="nav-link active" onclick="showSection('dashboard')">📊 Dashboard</a>
+                <a href="#sorteios" class="nav-link" onclick="showSection('sorteios')">🎲 Sorteios</a>
+                <a href="#pagamentos" class="nav-link" onclick="showSection('pagamentos')">💳 Pagamentos</a>
+                <a href="#departamentos" class="nav-link" onclick="showSection('departamentos')">🏢 Departamentos</a>
+                <a href="#revendedores" class="nav-link" onclick="showSection('revendedores')">👥 Revendedores</a>
+                <a href="#premios" class="nav-link" onclick="showSection('premios')">🏆 Prêmios</a>
+                <a href="/" target="_blank">🌐 Ver Site</a>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <button class="mobile-toggle" onclick="toggleSidebar()" style="display: none;">☰</button>
+            
+            <!-- Dashboard Section -->
+            <section id="dashboard-section" class="admin-section">
+                <h1>Dashboard</h1>
+                <div id="stats-grid" class="stats-grid">
+                    <!-- Stats serão carregadas via JavaScript -->
+                </div>
+                
+                <div class="table-container">
+                    <div class="table-header">
+                        <h3 class="table-title">Sorteios Recentes</h3>
+                    </div>
+                    <div id="sorteios-recentes">
+                        <!-- Tabela será carregada via JavaScript -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Sorteios Section -->
+            <section id="sorteios-section" class="admin-section" style="display: none;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+                    <h1>Gerenciar Sorteios</h1>
+                    <button onclick="abrirModalSorteio()" class="btn btn-primary">+ Novo Sorteio</button>
+                </div>
+                
+                <div class="table-container">
+                    <div id="lista-sorteios">
+                        <!-- Lista será carregada via JavaScript -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Pagamentos Section -->
+            <section id="pagamentos-section" class="admin-section" style="display: none;">
+                <h1>Pagamentos Pendentes</h1>
+                <div class="table-container">
+                    <div id="pagamentos-pendentes">
+                        <!-- Lista será carregada via JavaScript -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Departamentos Section -->
+            <section id="departamentos-section" class="admin-section" style="display: none;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+                    <h1>Departamentos</h1>
+                    <button onclick="abrirModalDepartamento()" class="btn btn-primary">+ Novo Departamento</button>
+                </div>
+                
+                <div class="table-container">
+                    <div id="lista-departamentos">
+                        <!-- Lista será carregada via JavaScript -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Revendedores Section -->
+            <section id="revendedores-section" class="admin-section" style="display: none;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+                    <h1>Revendedores</h1>
+                    <button onclick="abrirModalRevendedor()" class="btn btn-primary">+ Novo Revendedor</button>
+                </div>
+                
+                <div class="table-container">
+                    <div id="lista-revendedores">
+                        <!-- Lista será carregada via JavaScript -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Prêmios Section -->
+            <section id="premios-section" class="admin-section" style="display: none;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+                    <h1>Prêmios</h1>
+                    <button onclick="abrirModalPremio()" class="btn btn-primary">+ Novo Prêmio</button>
+                </div>
+                
+                <div class="table-container">
+                    <div id="lista-premios">
+                        <!-- Lista será carregada via JavaScript -->
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modais serão adicionados aqui via JavaScript -->
+    <div id="modais-container"></div>
+
+    <?!= include('Scripts'); ?>
+    
+    <script>
+        // Variáveis globais
+        let dadosGlobais = {};
+        let isLoading = false;
+        
+        // Inicializar painel admin
+        document.addEventListener('DOMContentLoaded', function() {
+            inicializarPainelAdmin();
+        });
+        
+        // Inicialização segura do painel
+        function inicializarPainelAdmin() {
+            try {
+                // Verificar se elementos existem antes de usar
+                if (!document.getElementById('stats-grid')) {
+                    console.error('Elementos do DOM não encontrados');
+                    return;
+                }
+                
+                // Configurar eventos
+                configurarEventos();
+                
+                // Carregar dados iniciais
+                carregarDashboard();
+            } catch (error) {
+                console.error('Erro na inicialização:', error);
+                mostrarErro('Erro ao inicializar painel administrativo');
+            }
+        }
+        
+        // Configurar eventos do painel
+        function configurarEventos() {
+            // Event listeners para navegação
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const section = this.getAttribute('onclick').match(/'([^']+)'/)[1];
+                    showSection(section);
+                });
+            });
+            
+            // Event listener para mobile toggle
+            const mobileToggle = document.querySelector('.mobile-toggle');
+            if (mobileToggle) {
+                mobileToggle.addEventListener('click', toggleSidebar);
+            }
+        }
+        
+        // Navegação entre seções
+        function showSection(sectionName) {
+            try {
+                // Esconder todas as seções
+                document.querySelectorAll('.admin-section').forEach(section => {
+                    section.style.display = 'none';
+                });
+                
+                // Remover classe active de todos os links
+                document.querySelectorAll('.nav-link').forEach(link => {
+                    link.classList.remove('active');
+                });
+                
+                // Mostrar seção ativa
+                const targetSection = document.getElementById(sectionName + '-section');
+                if (targetSection) {
+                    targetSection.style.display = 'block';
+                }
+                
+                // Adicionar classe active ao link
+                const activeLink = document.querySelector(`[onclick*="${sectionName}"]`);
+                if (activeLink) {
+                    activeLink.classList.add('active');
+                }
+                
+                // Carregar dados da seção
+                carregarDadosSecao(sectionName);
+                
+            } catch (error) {
+                console.error('Erro ao mostrar seção:', error);
+                mostrarErro('Erro ao carregar seção');
+            }
+        }
+        
+        // Carregar dados da seção
+        function carregarDadosSecao(sectionName) {
+            if (isLoading) return;
+            
+            try {
+                switch(sectionName) {
+                    case 'dashboard':
+                        carregarDashboard();
+                        break;
+                    case 'sorteios':
+                        carregarSorteios();
+                        break;
+                    case 'pagamentos':
+                        carregarPagamentos();
+                        break;
+                    case 'departamentos':
+                        carregarDepartamentos();
+                        break;
+                    case 'revendedores':
+                        carregarRevendedores();
+                        break;
+                    case 'premios':
+                        carregarPremios();
+                        break;
+                }
+            } catch (error) {
+                console.error('Erro ao carregar dados da seção:', error);
+            }
+        }
+        
+        // Toggle sidebar mobile
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            if (sidebar) {
+                sidebar.classList.toggle('open');
+            }
+        }
+        
+        // Carregar dashboard
+        function carregarDashboard() {
+            if (isLoading) return;
+            isLoading = true;
+            
+            mostrarLoading('stats-grid');
+            
+            try {
+                google.script.run
+                    .withSuccessHandler(function(resultado) {
+                        try {
+                            if (resultado && resultado.success) {
+                                renderizarStats(resultado.dados.estatisticas);
+                                renderizarSorteiosRecentes(resultado.dados.sorteiosRecentes);
+                            } else {
+                                mostrarErro('Erro ao carregar dashboard: ' + (resultado ? resultado.error : 'Resposta inválida'));
+                            }
+                        } catch (error) {
+                            console.error('Erro ao processar dados do dashboard:', error);
+                            mostrarErro('Erro ao processar dados do dashboard');
+                        } finally {
+                            isLoading = false;
+                            esconderLoading();
+                        }
+                    })
+                    .withFailureHandler(function(erro) {
+                        console.error('Erro de conexão:', erro);
+                        mostrarErro('Erro de conexão: ' + erro.message);
+                        isLoading = false;
+                        esconderLoading();
+                    })
+                    .AdminService.obterDadosDashboard();
+            } catch (error) {
+                console.error('Erro ao chamar AdminService:', error);
+                mostrarErro('Erro ao conectar com o servidor');
+                isLoading = false;
+                esconderLoading();
+            }
+        }
+        
+        // Renderizar estatísticas
+        function renderizarStats(stats) {
+            try {
+                if (!stats) {
+                    console.error('Stats não fornecidas');
+                    return;
+                }
+                
+                const html = `
+                    <div class="stat-card">
+                        <div class="stat-value">${stats.totalSorteios || 0}</div>
+                        <div class="stat-label">Total de Sorteios</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value">${stats.sorteiosAtivos || 0}</div>
+                        <div class="stat-label">Sorteios Ativos</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value">${stats.numerosVendidos || 0}</div>
+                        <div class="stat-label">Números Vendidos</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value">${stats.pagamentosPendentes || 0}</div>
+                        <div class="stat-label">Pagamentos Pendentes</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value">R$ ${(stats.receitaTotal || 0).toFixed(2)}</div>
+                        <div class="stat-label">Receita Total</div>
+                    </div>
+                `;
+                
+                const statsGrid = document.getElementById('stats-grid');
+                if (statsGrid) {
+                    statsGrid.innerHTML = html;
+                }
+            } catch (error) {
+                console.error('Erro ao renderizar stats:', error);
+            }
+        }
+        
+        // Renderizar sorteios recentes
+        function renderizarSorteiosRecentes(sorteios) {
+            try {
+                const container = document.getElementById('sorteios-recentes');
+                if (!container) return;
+                
+                if (!sorteios || sorteios.length === 0) {
+                    container.innerHTML = '<p class="text-center">Nenhum sorteio encontrado</p>';
+                    return;
+                }
+                
+                const html = `
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>Nome</th>
+                                <th>Status</th>
+                                <th>Data Fim</th>
+                                <th>Vendidos</th>
+                                <th>%</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${sorteios.map(sorteio => `
+                                <tr>
+                                    <td>${sorteio.nome || 'N/A'}</td>
+                                    <td><span class="status-badge status-${(sorteio.status || '').toLowerCase()}">${sorteio.status || 'N/A'}</span></td>
+                                    <td>${formatarData(sorteio.dataFim)}</td>
+                                    <td>${sorteio.vendidos || 0}/${sorteio.totalNumeros || 0}</td>
+                                    <td>${sorteio.percentual || 0}%</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+                
+                container.innerHTML = html;
+            } catch (error) {
+                console.error('Erro ao renderizar sorteios recentes:', error);
+            }
+        }
+        
+        // Carregar sorteios
+        function carregarSorteios() {
+            if (isLoading) return;
+            isLoading = true;
+            
+            mostrarLoading('lista-sorteios');
+            
+            try {
+                google.script.run
+                    .withSuccessHandler(function(resultado) {
+                        try {
+                            if (resultado && resultado.success) {
+                                renderizarListaSorteios(resultado.dados);
+                            } else {
+                                mostrarErro('Erro ao carregar sorteios: ' + (resultado ? resultado.error : 'Resposta inválida'));
+                            }
+                        } catch (error) {
+                            console.error('Erro ao processar sorteios:', error);
+                            mostrarErro('Erro ao processar dados dos sorteios');
+                        } finally {
+                            isLoading = false;
+                            esconderLoading();
+                        }
+                    })
+                    .withFailureHandler(function(erro) {
+                        console.error('Erro ao carregar sorteios:', erro);
+                        mostrarErro('Erro de conexão: ' + erro.message);
+                        isLoading = false;
+                        esconderLoading();
+                    })
+                    .SorteioService.listarSorteiosAtivos();
+            } catch (error) {
+                console.error('Erro ao chamar SorteioService:', error);
+                mostrarErro('Erro ao conectar com o servidor');
+                isLoading = false;
+                esconderLoading();
+            }
+        }
+        
+        // Carregar pagamentos
+        function carregarPagamentos() {
+            if (isLoading) return;
+            isLoading = true;
+            
+            mostrarLoading('pagamentos-pendentes');
+            
+            try {
+                google.script.run
+                    .withSuccessHandler(function(resultado) {
+                        try {
+                            if (resultado && Array.isArray(resultado)) {
+                                renderizarPagamentosPendentes(resultado);
+                            } else {
+                                mostrarErro('Erro ao carregar pagamentos: dados inválidos');
+                            }
+                        } catch (error) {
+                            console.error('Erro ao processar pagamentos:', error);
+                            mostrarErro('Erro ao processar dados dos pagamentos');
+                        } finally {
+                            isLoading = false;
+                            esconderLoading();
+                        }
+                    })
+                    .withFailureHandler(function(erro) {
+                        console.error('Erro ao carregar pagamentos:', erro);
+                        mostrarErro('Erro de conexão: ' + erro.message);
+                        isLoading = false;
+                        esconderLoading();
+                    })
+                    .PagamentoService.listarPagamentosPendentes();
+            } catch (error) {
+                console.error('Erro ao chamar PagamentoService:', error);
+                mostrarErro('Erro ao conectar com o servidor');
+                isLoading = false;
+                esconderLoading();
+            }
+        }
+        
+        // Carregar departamentos
+        function carregarDepartamentos() {
+            if (isLoading) return;
+            isLoading = true;
+            
+            mostrarLoading('lista-departamentos');
+            
+            try {
+                google.script.run
+                    .withSuccessHandler(function(resultado) {
+                        try {
+                            if (resultado && resultado.success) {
+                                renderizarDepartamentos(resultado.dados);
+                            } else {
+                                mostrarErro('Erro ao carregar departamentos: ' + (resultado ? resultado.error : 'Resposta inválida'));
+                            }
+                        } catch (error) {
+                            console.error('Erro ao processar departamentos:', error);
+                            mostrarErro('Erro ao processar dados dos departamentos');
+                        } finally {
+                            isLoading = false;
+                            esconderLoading();
+                        }
+                    })
+                    .withFailureHandler(function(erro) {
+                        console.error('Erro ao carregar departamentos:', erro);
+                        mostrarErro('Erro de conexão: ' + erro.message);
+                        isLoading = false;
+                        esconderLoading();
+                    })
+                    .AdminService.gerenciarDepartamentos('listar', {});
+            } catch (error) {
+                console.error('Erro ao chamar AdminService:', error);
+                mostrarErro('Erro ao conectar com o servidor');
+                isLoading = false;
+                esconderLoading();
+            }
+        }
+        
+        // Carregar revendedores
+        function carregarRevendedores() {
+            if (isLoading) return;
+            isLoading = true;
+            
+            mostrarLoading('lista-revendedores');
+            
+            try {
+                google.script.run
+                    .withSuccessHandler(function(resultado) {
+                        try {
+                            if (resultado && resultado.success) {
+                                renderizarRevendedores(resultado.dados);
+                            } else {
+                                mostrarErro('Erro ao carregar revendedores: ' + (resultado ? resultado.error : 'Resposta inválida'));
+                            }
+                        } catch (error) {
+                            console.error('Erro ao processar revendedores:', error);
+                            mostrarErro('Erro ao processar dados dos revendedores');
+                        } finally {
+                            isLoading = false;
+                            esconderLoading();
+                        }
+                    })
+                    .withFailureHandler(function(erro) {
+                        console.error('Erro ao carregar revendedores:', erro);
+                        mostrarErro('Erro de conexão: ' + erro.message);
+                        isLoading = false;
+                        esconderLoading();
+                    })
+                    .AdminService.gerenciarRevendedores('listar', {});
+            } catch (error) {
+                console.error('Erro ao chamar AdminService:', error);
+                mostrarErro('Erro ao conectar com o servidor');
+                isLoading = false;
+                esconderLoading();
+            }
+        }
+        
+        // Carregar prêmios
+        function carregarPremios() {
+            if (isLoading) return;
+            isLoading = true;
+            
+            mostrarLoading('lista-premios');
+            
+            try {
+                google.script.run
+                    .withSuccessHandler(function(resultado) {
+                        try {
+                            if (resultado && resultado.success) {
+                                renderizarPremios(resultado.dados);
+                            } else {
+                                mostrarErro('Erro ao carregar prêmios: ' + (resultado ? resultado.error : 'Resposta inválida'));
+                            }
+                        } catch (error) {
+                            console.error('Erro ao processar prêmios:', error);
+                            mostrarErro('Erro ao processar dados dos prêmios');
+                        } finally {
+                            isLoading = false;
+                            esconderLoading();
+                        }
+                    })
+                    .withFailureHandler(function(erro) {
+                        console.error('Erro ao carregar prêmios:', erro);
+                        mostrarErro('Erro de conexão: ' + erro.message);
+                        isLoading = false;
+                        esconderLoading();
+                    })
+                    .AdminService.gerenciarPremios('listar', {});
+            } catch (error) {
+                console.error('Erro ao chamar AdminService:', error);
+                mostrarErro('Erro ao conectar com o servidor');
+                isLoading = false;
+                esconderLoading();
+            }
+        }
+        
+        // Funções de renderização (implementações básicas)
+        function renderizarListaSorteios(sorteios) {
+            const container = document.getElementById('lista-sorteios');
+            if (!container) return;
+            
+            if (!sorteios || sorteios.length === 0) {
+                container.innerHTML = '<p class="text-center">Nenhum sorteio encontrado</p>';
+                return;
+            }
+            
+            // Implementar renderização da lista de sorteios
+            container.innerHTML = '<p>Lista de sorteios carregada com sucesso</p>';
+        }
+        
+        function renderizarPagamentosPendentes(pagamentos) {
+            const container = document.getElementById('pagamentos-pendentes');
+            if (!container) return;
+            
+            if (!pagamentos || pagamentos.length === 0) {
+                container.innerHTML = '<p class="text-center">Nenhum pagamento pendente</p>';
+                return;
+            }
+            
+            // Implementar renderização dos pagamentos pendentes
+            container.innerHTML = '<p>Pagamentos pendentes carregados com sucesso</p>';
+        }
+        
+        function renderizarDepartamentos(departamentos) {
+            const container = document.getElementById('lista-departamentos');
+            if (!container) return;
+            
+            if (!departamentos || departamentos.length === 0) {
+                container.innerHTML = '<p class="text-center">Nenhum departamento encontrado</p>';
+                return;
+            }
+            
+            // Implementar renderização dos departamentos
+            container.innerHTML = '<p>Departamentos carregados com sucesso</p>';
+        }
+        
+        function renderizarRevendedores(revendedores) {
+            const container = document.getElementById('lista-revendedores');
+            if (!container) return;
+            
+            if (!revendedores || revendedores.length === 0) {
+                container.innerHTML = '<p class="text-center">Nenhum revendedor encontrado</p>';
+                return;
+            }
+            
+            // Implementar renderização dos revendedores
+            container.innerHTML = '<p>Revendedores carregados com sucesso</p>';
+        }
+        
+        function renderizarPremios(premios) {
+            const container = document.getElementById('lista-premios');
+            if (!container) return;
+            
+            if (!premios || premios.length === 0) {
+                container.innerHTML = '<p class="text-center">Nenhum prêmio encontrado</p>';
+                return;
+            }
+            
+            // Implementar renderização dos prêmios
+            container.innerHTML = '<p>Prêmios carregados com sucesso</p>';
+        }
+        
+        // Funções de modal (implementações básicas)
+        function abrirModalSorteio() {
+            alert('Modal de sorteio em desenvolvimento');
+        }
+        
+        function abrirModalDepartamento() {
+            alert('Modal de departamento em desenvolvimento');
+        }
+        
+        function abrirModalRevendedor() {
+            alert('Modal de revendedor em desenvolvimento');
+        }
+        
+        function abrirModalPremio() {
+            alert('Modal de prêmio em desenvolvimento');
+        }
+        
+        // Utilitários
+        function mostrarLoading(elementId) {
+            const element = document.getElementById(elementId);
+            if (element) {
+                element.innerHTML = '<div class="loading"><div class="spinner"></div><p>Carregando...</p></div>';
+            }
+        }
+        
+        function esconderLoading() {
+            // Loading será substituído pelo conteúdo nas funções de renderização
+        }
+        
+        function mostrarErro(mensagem) {
+            console.error('Erro:', mensagem);
+            alert('Erro: ' + mensagem);
+        }
+        
+        function formatarData(data) {
+            if (!data) return 'N/A';
+            try {
+                return new Date(data).toLocaleDateString('pt-BR');
+            } catch (error) {
+                return 'Data inválida';
+            }
+        }
+            
+    </script>
+</body>
+</html>

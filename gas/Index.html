@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Rifas Digital</title>
+    
+    <?!= include('Styles'); ?>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="container">
+            <div class="logo">
+                <h1>🎲 Rifas Digital</h1>
+            </div>
+            <nav class="nav">
+                <a href="#sorteios">Sorteios</a>
+                <a href="#como-funciona">Como Funciona</a>
+                <a href="#contato">Contato</a>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="container">
+            <div class="hero-content">
+                <h2>Participe dos Nossos Sorteios!</h2>
+                <p>Escolha seus números da sorte e concorra a prêmios incríveis. Sistema seguro e confiável.</p>
+                <button onclick="scrollToSorteios()" class="btn btn-primary btn-large">
+                    Ver Sorteios Disponíveis
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Sorteios Section -->
+    <section id="sorteios" class="sorteios-section">
+        <div class="container">
+            <h2>Sorteios Disponíveis</h2>
+            <div id="loading" class="loading">
+                <div class="spinner"></div>
+                <p>Carregando sorteios...</p>
+            </div>
+            <div id="sorteios-grid" class="sorteios-grid"></div>
+        </div>
+    </section>
+
+    <!-- Modal de Compra -->
+    <div id="modal-compra" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Comprar Números</h3>
+                <button class="close-btn" onclick="fecharModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="sorteio-info" class="sorteio-info"></div>
+                
+                <div class="numeros-section">
+                    <h4>Selecione seus números:</h4>
+                    <div id="numeros-grid" class="numeros-grid"></div>
+                </div>
+                
+                <div id="form-compra" class="form-compra" style="display: none;">
+                    <h4>Seus Dados:</h4>
+                    <div class="form-group">
+                        <label for="nome">Nome Completo *</label>
+                        <input type="text" id="nome" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="whatsapp">WhatsApp *</label>
+                        <input type="tel" id="whatsapp" placeholder="(11) 99999-9999" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="revendedor">Revendedor (opcional)</label>
+                        <select id="revendedor">
+                            <option value="">Selecione um revendedor</option>
+                        </select>
+                    </div>
+                    <button onclick="processarCompra()" class="btn btn-primary btn-full">
+                        Confirmar Compra
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Pagamento -->
+    <div id="modal-pagamento" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Finalizar Pagamento</h3>
+                <button class="close-btn" onclick="fecharModalPagamento()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="pagamento-info">
+                    <div class="pix-info">
+                        <h4>🔑 Dados para Pagamento PIX</h4>
+                        <div class="pix-dados">
+                            <p><strong>Chave PIX:</strong> <span id="chave-pix"></span></p>
+                            <p><strong>Valor:</strong> <span id="valor-pix"></span></p>
+                            <p><strong>Nome:</strong> <span id="nome-pix"></span></p>
+                        </div>
+                        <button onclick="copiarChavePix()" class="btn btn-secondary">
+                            📋 Copiar Chave PIX
+                        </button>
+                    </div>
+                    
+                    <div class="tempo-limite">
+                        <p>⏰ Tempo limite: <span id="tempo-restante"></span></p>
+                        <div class="progress-bar">
+                            <div id="progress" class="progress"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="upload-comprovante">
+                        <h4>📤 Enviar Comprovante</h4>
+                        <p>Após fazer o PIX, envie o comprovante:</p>
+                        <input type="file" id="comprovante" accept="image/*" onchange="previewComprovante()">
+                        <div id="preview-comprovante"></div>
+                        <button onclick="enviarComprovante()" class="btn btn-success btn-full">
+                            Enviar Comprovante
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Como Funciona -->
+    <section id="como-funciona" class="como-funciona">
+        <div class="container">
+            <h2>Como Funciona</h2>
+            <div class="steps">
+                <div class="step">
+                    <div class="step-icon">1️⃣</div>
+                    <h3>Escolha o Sorteio</h3>
+                    <p>Navegue pelos sorteios disponíveis e escolha o que mais te interessa.</p>
+                </div>
+                <div class="step">
+                    <div class="step-icon">2️⃣</div>
+                    <h3>Selecione os Números</h3>
+                    <p>Clique nos números da sorte. Você pode escolher quantos quiser!</p>
+                </div>
+                <div class="step">
+                    <div class="step-icon">3️⃣</div>
+                    <h3>Faça o Pagamento</h3>
+                    <p>Pague via PIX de forma rápida e segura. Envie o comprovante.</p>
+                </div>
+                <div class="step">
+                    <div class="step-icon">4️⃣</div>
+                    <h3>Aguarde o Sorteio</h3>
+                    <p>Seus números ficam reservados. Boa sorte no sorteio!</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-section">
+                    <h4>🎲 Rifas Digital</h4>
+                    <p>Sistema seguro e confiável para sorteios online.</p>
+                </div>
+                <div class="footer-section">
+                    <h4>Contato</h4>
+                    <p>📱 WhatsApp: (11) 99999-9999</p>
+                    <p>📧 Email: contato@rifasdigital.com</p>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2025 Rifas Digital. Todos os direitos reservados.</p>
+            </div>
+        </div>
+    </footer>
+
+    <?!= include('Scripts'); ?>
+</body>
+</html>
